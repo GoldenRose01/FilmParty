@@ -59,10 +59,31 @@ Il client comanda solo il lettore ufficiale della pagina (`play`, `pause`, posiz
 - Il server deve essere raggiungibile con `wss://` se non è in locale.
 - Ogni partecipante deve avere un abbonamento valido al servizio. I termini d'uso dei servizi restano a carico dell'utente.
 
-### Test
+### Browser desktop (Tauri)
+
+Cartella `browser/`: finestra con barra degli strumenti e pagina dei servizi, con la stessa sincronizzazione dell'estensione. Richiede WebKitGTK su Linux (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`) o WebView2 su Windows.
+
+```bash
+cargo run -p filmparty-browser          # serve il server avviato su ws://localhost:8080/ws
+FILMPARTY_SERVER=wss://tuo-server/ws cargo run -p filmparty-browser
+```
+
+Il browser comanda solo il lettore ufficiale della pagina. Naviga solo sui servizi di streaming e sui domini di accesso (vedi `browser/src-tauri/src/nav.rs`); il resto viene bloccato.
+
+### Memoria misurata (un video su YouTube, somma di tutti i processi)
+
+| Applicazione | RAM |
+|---|---|
+| Chromium headless, una scheda | ~1311 MB |
+| FilmParty Browser (WebKitGTK), una scheda | ~1309 MB |
+
+Misura singola, su Linux, nelle stesse condizioni. Con YouTube il costo è dominato dalla pagina (JavaScript e iframe), non dal motore: il browser non è sensibilmente più leggero per questo sito.
+
+## Test
 
 ```bash
 node --test extension/test/clock.test.js extension/test/sync.test.js
+cargo test --workspace
 ```
 
 Test end-to-end con due profili Chromium e una pagina YouTube simulata (il server deve essere in ascolto su `localhost:8080`):
