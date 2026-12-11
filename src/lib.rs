@@ -4,7 +4,7 @@
 //! posizione) tra partecipanti che guardano lo stesso contenuto ciascuno
 //! con il proprio account. Non trasmette, non ritrasmette né registra video.
 
-pub mod clock;
-pub mod protocol;
 pub mod room;
 pub mod server;
+
+pub use filmparty_core::{clock, protocol};

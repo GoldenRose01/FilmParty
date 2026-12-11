@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::room::{Member, MemberId, Playback};
+use crate::model::{Member, MemberId, Playback};
 
 /// Azione di controllo della riproduzione inviata da un partecipante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -12,8 +12,8 @@ use axum::routing::get;
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
 
-use crate::protocol::{ClientMsg, ServerMsg};
 use crate::room::{MemberId, Registry, RoomError};
+use filmparty_core::protocol::{ClientMsg, ServerMsg};
 
 /// Parametri operativi del server. I default sono quelli di produzione.
 #[derive(Debug, Clone)]

@@ -201,12 +201,21 @@ name = "filmparty"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "filmparty-core",
  "futures-util",
  "rand 0.10.5",
  "serde",
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.30.0",
+]
+
+[[package]]
+name = "filmparty-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
