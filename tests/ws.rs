@@ -206,3 +206,39 @@ async fn silent_connection_is_closed_after_idle_timeout() {
         Err(_) => panic!("la connessione inattiva non è stata chiusa"),
     }
 }
+
+async fn http_get(addr: SocketAddr, path: &str) -> (u16, String) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let req = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    stream.write_all(req.as_bytes()).await.unwrap();
+    let mut raw = String::new();
+    stream.read_to_string(&mut raw).await.unwrap();
+    let status: u16 = raw.split_whitespace().nth(1).unwrap().parse().unwrap();
+    let body = raw.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
+    (status, body)
+}
+
+#[tokio::test]
+async fn health_endpoint_is_ok() {
+    let addr = start_server().await;
+    let (status, body) = http_get(addr, "/health").await;
+    assert_eq!(status, 200);
+    assert_eq!(body, "ok");
+}
+
+#[tokio::test]
+async fn invite_link_serves_landing_page_for_valid_code() {
+    let addr = start_server().await;
+    let (status, body) = http_get(addr, "/r/ABC234").await;
+    assert_eq!(status, 200);
+    assert!(body.contains("filmparty://join/ABC234"));
+}
+
+#[tokio::test]
+async fn invite_link_rejects_malformed_code() {
+    let addr = start_server().await;
+    let (status, body) = http_get(addr, "/r/%3Cscript%3E").await;
+    assert_eq!(status, 400);
+    assert!(!body.contains("<script>"));
+}

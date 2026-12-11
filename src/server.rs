@@ -128,8 +128,29 @@ pub fn router_with(config: ServerConfig) -> Router {
     };
     spawn_sweeper(state.clone());
     Router::new()
+        .route("/", get(root))
+        .route("/health", get(health))
+        .route("/r/{code}", get(invite))
         .route("/ws", get(ws_handler))
         .with_state(state)
+}
+
+async fn root() -> &'static str {
+    "FilmParty"
+}
+
+async fn health() -> &'static str {
+    "ok"
+}
+
+/// Pagina del link di invito. Codici non validi ricevono 400.
+async fn invite(
+    axum::extract::Path(code): axum::extract::Path<String>,
+) -> axum::response::Response {
+    match crate::landing::render(&code) {
+        Some(html) => axum::response::Html(html).into_response(),
+        None => (axum::http::StatusCode::BAD_REQUEST, "codice non valido").into_response(),
+    }
 }
 
 fn spawn_sweeper(state: AppState) {

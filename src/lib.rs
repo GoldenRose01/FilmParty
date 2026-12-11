@@ -4,6 +4,7 @@
 //! posizione) tra partecipanti che guardano lo stesso contenuto ciascuno
 //! con il proprio account. Non trasmette, non ritrasmette né registra video.
 
+pub mod landing;
 pub mod room;
 pub mod server;
 

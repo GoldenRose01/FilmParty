@@ -14,7 +14,7 @@ pub use filmparty_core::model::{MAX_MEMBERS, Member, MemberId, Playback};
 /// Lunghezza del codice di invito.
 pub const CODE_LEN: usize = 6;
 /// Alfabeto del codice di invito, senza caratteri facili da confondere (0/O, 1/I).
-const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+pub const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /// Lunghezza massima di un nome visualizzato.
 pub const MAX_NAME_LEN: usize = 32;
 
