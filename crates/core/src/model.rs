@@ -5,6 +5,11 @@ use serde::{Deserialize, Serialize};
 /// Numero massimo di partecipanti per stanza.
 pub const MAX_MEMBERS: usize = 4;
 
+/// Lunghezza del codice di invito di una stanza.
+pub const CODE_LEN: usize = 6;
+/// Alfabeto del codice: senza caratteri facili da confondere (0/O, 1/I).
+pub const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
 pub type MemberId = u64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

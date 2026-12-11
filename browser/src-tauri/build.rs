@@ -10,6 +10,7 @@ fn main() {
             "content_reload",
             "page_event",
             "room_status",
+            "invite_link",
         ]),
     ))
     .expect("errore nella build di Tauri");

@@ -11,18 +11,22 @@ use crate::session::{Effect, Session};
 
 pub const CONTENT_LABEL: &str = "content";
 pub const STATUS_EVENT: &str = "room-status";
+pub const DEEP_LINK_EVENT: &str = "deep-link-join";
 
 pub struct Shared {
     pub app: AppHandle,
+    /// URL WebSocket del server in uso, per costruire i link di invito.
+    pub server_url: String,
     session: Mutex<Session>,
     /// Canale verso la connessione attiva, se c'è.
     out: Mutex<Option<UnboundedSender<ClientMsg>>>,
 }
 
 impl Shared {
-    pub fn new(app: AppHandle) -> Self {
+    pub fn new(app: AppHandle, server_url: String) -> Self {
         Self {
             app,
+            server_url,
             session: Mutex::new(Session::new()),
             out: Mutex::new(None),
         }

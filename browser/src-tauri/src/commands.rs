@@ -38,6 +38,13 @@ pub fn room_status(state: SharedState) -> StatusView {
     state.session().status()
 }
 
+/// Link di invito della stanza corrente, o `None` se non si è in stanza.
+#[tauri::command]
+pub fn invite_link(state: SharedState) -> Option<String> {
+    let code = state.session().status().room?.code;
+    crate::deeplink::invite_link(&state.server_url, &code)
+}
+
 #[tauri::command]
 pub fn navigate(state: SharedState, input: String) -> Result<(), String> {
     let url: Url = nav::parse_user_input(&input).ok_or("indirizzo non valido")?;

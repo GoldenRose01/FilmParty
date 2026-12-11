@@ -2,8 +2,12 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "toolbar",
   "description": "Barra degli strumenti: stato stanza, navigazione, nessun accesso ai siti.",
-  "windows": ["main"],
-  "webviews": ["toolbar"],
+  "windows": [
+    "main"
+  ],
+  "webviews": [
+    "toolbar"
+  ],
   "permissions": [
     "core:default",
     "allow-room-create",
@@ -13,6 +17,7 @@
     "allow-navigate",
     "allow-content-back",
     "allow-content-forward",
-    "allow-content-reload"
+    "allow-content-reload",
+    "allow-invite-link"
   ]
 }

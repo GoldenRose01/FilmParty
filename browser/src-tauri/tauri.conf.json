@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "FilmParty Browser",
+  "productName": "FilmParty",
   "version": "0.1.0",
   "identifier": "dev.filmparty.browser",
   "build": {
@@ -13,9 +13,31 @@
       "csp": "default-src 'self'; style-src 'self'; script-src 'self'"
     }
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["filmparty"]
+      }
+    }
+  },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage", "msi", "nsis"],
-    "icon": ["icons/icon.png"]
+    "targets": ["nsis"],
+    "publisher": "FilmParty contributors",
+    "copyright": "Copyright (C) 2026 FilmParty contributors. Licenza GPL-3.0.",
+    "licenseFile": "../../LICENSE",
+    "category": "Entertainment",
+    "shortDescription": "Guardare insieme in stanza, con il proprio abbonamento",
+    "longDescription": "FilmParty sincronizza play, pausa e posizione tra al massimo 4 partecipanti che guardano con i propri account. Il browser comanda solo il lettore ufficiale dei servizi.",
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Italian", "English"]
+      }
+    }
   }
 }

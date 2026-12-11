@@ -1,7 +1,9 @@
 //! FilmParty Browser: finestra con barra degli strumenti e pagina dei servizi di streaming.
 //! Il browser comanda solo il lettore ufficiale della pagina, come l'estensione.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod deeplink;
 mod nav;
 mod net;
 mod session;
@@ -11,15 +13,18 @@ use std::sync::Arc;
 
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
-use tauri::{LogicalPosition, LogicalSize, Manager, Rect, WebviewUrl, WindowEvent};
+use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, Rect, WebviewUrl, WindowEvent};
+use tauri_plugin_deep_link::DeepLinkExt;
 
-use shared::{CONTENT_LABEL, Shared};
+use shared::{CONTENT_LABEL, DEEP_LINK_EVENT, Shared};
 
 const TOOLBAR_HEIGHT: f64 = 48.0;
 const HOME: &str = "https://www.youtube.com/";
-const DEFAULT_SERVER: &str = "ws://localhost:8080/ws";
-/// Script iniettato nelle pagine dei servizi: adapter condivisi con l'estensione
-/// più lo shim che collega il lettore al browser.
+/// Server di default, impostato in build con la variabile `FILMPARTY_SERVER_URL`.
+/// Per lo sviluppo si può sovrascrivere a runtime con la stessa variabile d'ambiente.
+const BUILD_SERVER: Option<&str> = option_env!("FILMPARTY_SERVER_URL");
+const LOCAL_SERVER: &str = "ws://localhost:8080/ws";
+/// Script iniettato nelle pagine dei servizi: adapter condivisi con l'estensione più lo shim.
 const PAGE_INIT: &str = concat!(
     include_str!("../../../extension/content/adapters/youtube.js"),
     include_str!("../../../extension/content/adapters/netflix.js"),
@@ -30,15 +35,45 @@ const PAGE_INIT: &str = concat!(
     include_str!("../../ui/page-shim.js"),
 );
 
+fn server_url() -> String {
+    std::env::var("FILMPARTY_SERVER")
+        .ok()
+        .or_else(|| BUILD_SERVER.map(str::to_string))
+        .unwrap_or_else(|| LOCAL_SERVER.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
+        // Un secondo avvio dal link di invito passa il codice alla finestra già aperta.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(window) = app.get_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+            if let Some(code) = deeplink::find_in_args(&args) {
+                let _ = app.emit(DEEP_LINK_EVENT, code);
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
-            let shared = Arc::new(Shared::new(app.handle().clone()));
+            let url = server_url();
+            let shared = Arc::new(Shared::new(app.handle().clone(), url.clone()));
             app.manage(shared.clone());
 
-            let server =
-                std::env::var("FILMPARTY_SERVER").unwrap_or_else(|_| DEFAULT_SERVER.into());
-            tauri::async_runtime::spawn(net::run(shared.clone(), server));
+            // Registra filmparty:// per l'utente corrente (HKCU, senza privilegi).
+            #[cfg(windows)]
+            let _ = app.deep_link().register("filmparty");
+
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    if let Some(code) = deeplink::parse_join_link(url.as_str()) {
+                        let _ = handle.emit(DEEP_LINK_EVENT, code);
+                    }
+                }
+            });
+
+            tauri::async_runtime::spawn(net::run(shared.clone(), url));
 
             let window = WindowBuilder::new(app, "main")
                 .title("FilmParty")
@@ -96,6 +131,7 @@ fn main() {
             commands::room_join,
             commands::room_leave,
             commands::room_status,
+            commands::invite_link,
             commands::navigate,
             commands::content_back,
             commands::content_forward,
