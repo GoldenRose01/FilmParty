@@ -1,0 +1,81 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    env:
+      FILMPARTY_SERVER_URL: ${{ vars.FILMPARTY_SERVER_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test del workspace
+        run: cargo test --workspace
+
+      - name: Installa Tauri CLI
+        run: cargo install tauri-cli --locked --version "^2"
+
+      - name: Build dell'installer
+        working-directory: browser/src-tauri
+        run: cargo tauri build
+
+      - name: Test di installazione silenziosa
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "installer non trovato" }
+          Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait
+          $app = Join-Path $env:LOCALAPPDATA "Programs\FilmParty\filmparty-browser.exe"
+          if (-not (Test-Path $app)) { $app = Join-Path $env:LOCALAPPDATA "Programs\FilmParty\FilmParty.exe" }
+          if (-not (Test-Path $app)) { throw "eseguibile non trovato dopo l'installazione" }
+          $proc = Start-Process -FilePath $app -PassThru
+          Start-Sleep -Seconds 10
+          if ($proc.HasExited) { throw "l'app si è chiusa subito (codice $($proc.ExitCode))" }
+          Stop-Process -Id $proc.Id -Force
+          $uninstaller = Join-Path $env:LOCALAPPDATA "Programs\FilmParty\uninstall.exe"
+          Start-Process -FilePath $uninstaller -ArgumentList "/S" -Wait
+
+      - name: Checksum e firma della release
+        shell: bash
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp target/release/bundle/nsis/*-setup.exe release-assets/
+          cp release/filmparty-release.pub release/allowed_signers release-assets/
+          cd release-assets
+          sha256sum *-setup.exe > SHA256SUMS
+          printf '%s\n' "$RELEASE_SIGNING_KEY" > signing_key
+          chmod 600 signing_key
+          ssh-keygen -Y sign -f signing_key -n filmparty-release SHA256SUMS
+          rm -f signing_key
+          ssh-keygen -Y verify -f allowed_signers -I release -n filmparty-release -s SHA256SUMS.sig < SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets/
+
+      - name: Bozza di release su GitHub
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft \
+            --title "FilmParty $GITHUB_REF_NAME" \
+            --notes-file CHANGELOG.md \
+            release-assets/*

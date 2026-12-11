@@ -1,5 +1,24 @@
 # FilmParty
 
+Licenza: GPL-3.0 (vedi `LICENSE`).
+
+## Installazione (Windows)
+
+1. Scarica `FilmParty_<versione>_x64-setup.exe` dall'ultima release.
+2. Verifica il file (opzionale ma consigliato, vedi sotto).
+3. Esegui l'installer. Su SmartScreen scegli "Ulteriori informazioni" → "Esegui comunque": l'installer non è firmato con un certificato.
+
+Per entrare in una stanza basta il link di invito: si apre direttamente in FilmParty. Se l'app manca, la pagina del link spiega come scaricarla.
+
+### Verifica dell'integrità
+
+```bash
+sha256sum -c SHA256SUMS
+ssh-keygen -Y verify -f allowed_signers -I release -n filmparty-release -s SHA256SUMS.sig < SHA256SUMS
+```
+
+`allowed_signers` e `SHA256SUMS.sig` sono negli asset della release. La chiave pubblica è in `release/filmparty-release.pub`.
+
 Stanze di visione sincronizzata, in stile Teleparty, per un massimo di **4 partecipanti** per stanza.
 
 Il server sincronizza i comandi di riproduzione (play, pausa, posizione) tra chi è nella stanza.
