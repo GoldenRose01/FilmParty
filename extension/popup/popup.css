@@ -1,0 +1,8 @@
+body { font: 14px system-ui, sans-serif; width: 280px; margin: 0; padding: 12px; color: #111; }
+h1 { font-size: 18px; margin: 0 0 6px; }
+label { display: block; margin: 8px 0 4px; }
+input { width: 100%; box-sizing: border-box; padding: 6px; }
+button { margin-top: 6px; width: 100%; padding: 7px; cursor: pointer; }
+.muted { color: #666; font-size: 12px; }
+.error { color: #b00020; margin: 6px 0; }
+ul { padding-left: 18px; margin: 6px 0; }

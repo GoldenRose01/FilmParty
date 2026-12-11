@@ -39,6 +39,47 @@ risponde con `server_time_ms`, che è `t1 = t2`. Con `clock::ClockSample` e
 posizione_attuale = position_ms + (ora_server_stimata - updated_at_ms)   se playing
 ```
 
+## Estensione Chrome
+
+Cartella `extension/` (Manifest V3, Chrome e Chromium).
+
+1. Avvia il server (`cargo run --release`).
+2. Apri `chrome://extensions`, attiva la modalità sviluppatore e scegli «Carica estensione non pacchettizzata», poi seleziona la cartella `extension/`.
+3. Se il server non è su `ws://localhost:8080/ws`, imposta l'URL nelle opzioni dell'estensione.
+4. Dal popup crea una stanza (o entra con il codice). Poi apri il sito con il **tuo** account.
+
+Siti supportati: YouTube, Netflix, Prime Video, Disney+, Max, Crunchyroll.
+
+Il client comanda solo il lettore ufficiale della pagina (`play`, `pause`, posizione). Non cattura schermo o audio, non legge né ritrasmette il flusso video e non aggira DRM.
+
+### Limiti noti
+
+- Pubblicità, caricamento e buffering non vengono sincronizzati: il client attende che il lettore sia pronto.
+- Un sito che cambia il proprio lettore può rompere il relativo adapter in `extension/content/adapters/`.
+- Il server deve essere raggiungibile con `wss://` se non è in locale.
+- Ogni partecipante deve avere un abbonamento valido al servizio. I termini d'uso dei servizi restano a carico dell'utente.
+
+### Test
+
+```bash
+node --test extension/test/clock.test.js extension/test/sync.test.js
+```
+
+Test end-to-end con due profili Chromium e una pagina YouTube simulata (il server deve essere in ascolto su `localhost:8080`):
+
+```bash
+ffmpeg -f lavfi -i testsrc=duration=60:size=640x360:rate=25 -c:v libvpx -b:v 300k -g 25 fixture.webm
+FIXTURE=$PWD/fixture.webm NODE_PATH=$(npm root -g) node extension/test/e2e/run.js
+```
+
+Verificato automaticamente: creazione e ingresso in stanza, propagazione di play, seek e pausa. **Non verificato in automatico**: Netflix, Prime Video, Disney+, Max e Crunchyroll richiedono un account reale. Checklist manuale, da fare con due account diversi su browser separati:
+
+- [ ] Stanza creata e membri visibili nell'overlay
+- [ ] Play e pausa propagati entro ~1 s
+- [ ] Seek propagato (scarto massimo ~0.5 s)
+- [ ] Pubblicità non inviano comandi agli altri
+- [ ] Quinto partecipante rifiutato
+
 ## Test
 
 ```bash

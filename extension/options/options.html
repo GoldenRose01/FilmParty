@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>FilmParty · Impostazioni</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; max-width: 480px; margin: 24px auto; }
+    input { width: 100%; padding: 6px; box-sizing: border-box; }
+    .muted { color: #666; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h2>FilmParty · Server</h2>
+  <label>URL del server WebSocket
+    <input id="url" placeholder="ws://localhost:8080/ws">
+  </label>
+  <p class="muted">Usa wss:// se il server è pubblico (serve TLS).</p>
+  <button id="save">Salva</button> <span id="saved" class="muted"></span>
+  <script src="options.js"></script>
+</body>
+</html>

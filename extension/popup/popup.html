@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>FilmParty</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>FilmParty</h1>
+  <p id="conn" class="muted">…</p>
+  <div id="error" class="error" hidden></div>
+
+  <section id="join-section">
+    <label>Il tuo nome <input id="name" maxlength="32" autocomplete="off"></label>
+    <button id="create">Crea stanza</button>
+    <label>Codice stanza <input id="code" maxlength="8" autocomplete="off"></label>
+    <button id="join">Entra</button>
+  </section>
+
+  <section id="room-section" hidden>
+    <p>Stanza <strong id="room-code"></strong> · <span id="room-count"></span>/4</p>
+    <ul id="members"></ul>
+    <button id="leave">Esci dalla stanza</button>
+    <p class="muted">Apri il sito di streaming con il tuo account: la riproduzione si sincronizza automaticamente.</p>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>

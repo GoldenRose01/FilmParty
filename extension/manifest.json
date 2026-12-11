@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "FilmParty",
+  "version": "0.1.0",
+  "description": "Sincronizza play, pausa e posizione tra partecipanti che guardano con i propri account (massimo 4 per stanza).",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://www.netflix.com/*",
+    "https://*.primevideo.com/*",
+    "https://www.amazon.com/gp/video/*",
+    "https://www.amazon.it/gp/video/*",
+    "https://www.amazon.co.uk/gp/video/*",
+    "https://www.amazon.de/gp/video/*",
+    "https://www.amazon.fr/gp/video/*",
+    "https://www.disneyplus.com/*",
+    "https://play.max.com/*",
+    "https://www.crunchyroll.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://www.netflix.com/*",
+        "https://*.primevideo.com/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.it/gp/video/*",
+        "https://www.amazon.co.uk/gp/video/*",
+        "https://www.amazon.de/gp/video/*",
+        "https://www.amazon.fr/gp/video/*",
+        "https://www.disneyplus.com/*",
+        "https://play.max.com/*",
+        "https://www.crunchyroll.com/*"
+      ],
+      "js": [
+        "lib/sync.js",
+        "content/adapters/youtube.js",
+        "content/adapters/netflix.js",
+        "content/adapters/prime.js",
+        "content/adapters/disney.js",
+        "content/adapters/max.js",
+        "content/adapters/crunchyroll.js",
+        "content/core.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "FilmParty"
+  },
+  "options_page": "options/options.html"
+}
