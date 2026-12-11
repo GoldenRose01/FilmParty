@@ -1,16 +1,22 @@
 //! Test di integrazione: avvia il server vero e parla con client WebSocket.
 
 use std::net::SocketAddr;
+use std::time::Duration;
 
+use filmparty::server::ServerConfig;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 
 async fn start_server() -> SocketAddr {
+    start_server_with(ServerConfig::default()).await
+}
+
+async fn start_server_with(config: ServerConfig) -> SocketAddr {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
-        axum::serve(listener, filmparty::server::router())
+        axum::serve(listener, filmparty::server::router_with(config))
             .await
             .unwrap();
     });
@@ -157,5 +163,46 @@ async fn leaving_notifies_remaining_members_and_frees_slot() {
             "joined",
             "{name} doveva entrare"
         );
+    }
+}
+
+#[tokio::test]
+async fn control_commands_are_rate_limited() {
+    let addr = start_server_with(ServerConfig {
+        control_per_sec: 2,
+        ..ServerConfig::default()
+    })
+    .await;
+    let mut ws = connect(addr).await;
+    send(&mut ws, json!({"type": "create_room", "name": "Ana"})).await;
+    recv(&mut ws).await;
+
+    for pos in 0..3 {
+        send(
+            &mut ws,
+            json!({"type": "control", "action": "seek", "position_ms": pos}),
+        )
+        .await;
+    }
+    assert_eq!(recv(&mut ws).await["type"], "state");
+    assert_eq!(recv(&mut ws).await["type"], "state");
+    let third = recv(&mut ws).await;
+    assert_eq!(third["type"], "error");
+    assert!(third["message"].as_str().unwrap().contains("rallenta"));
+}
+
+#[tokio::test]
+async fn silent_connection_is_closed_after_idle_timeout() {
+    let addr = start_server_with(ServerConfig {
+        idle_timeout: Duration::from_millis(200),
+        ..ServerConfig::default()
+    })
+    .await;
+    let mut ws = connect(addr).await;
+    let closed = tokio::time::timeout(Duration::from_secs(3), ws.next()).await;
+    match closed {
+        Ok(None) | Ok(Some(Err(_))) => {}
+        Ok(Some(Ok(frame))) => assert!(frame.is_close(), "atteso chiusura, ricevuto {frame:?}"),
+        Err(_) => panic!("la connessione inattiva non è stata chiusa"),
     }
 }

@@ -83,6 +83,7 @@ impl RoomError {
 struct Room {
     members: Vec<Member>,
     playback: Playback,
+    last_activity_ms: u64,
 }
 
 /// Esito di un'operazione che cambia la stanza: codice, membri e stato.
@@ -155,6 +156,7 @@ impl Registry {
             Room {
                 members: vec![member.clone()],
                 playback,
+                last_activity_ms: now_ms,
             },
         );
         self.member_room.insert(id, code.clone());
@@ -167,7 +169,12 @@ impl Registry {
     }
 
     /// Aggiunge un membro a una stanza esistente, se non è piena.
-    pub fn join_room(&mut self, code: &str, name: &str) -> Result<(Joined, Member), RoomError> {
+    pub fn join_room(
+        &mut self,
+        code: &str,
+        name: &str,
+        now_ms: u64,
+    ) -> Result<(Joined, Member), RoomError> {
         let name = validate_name(name)?;
         let code = code.trim().to_ascii_uppercase();
         let room = self.rooms.get(&code).ok_or(RoomError::NotFound)?;
@@ -178,6 +185,7 @@ impl Registry {
         let member = Member { id, name };
         let room = self.rooms.get_mut(&code).expect("stanza appena verificata");
         room.members.push(member.clone());
+        room.last_activity_ms = now_ms;
         self.member_room.insert(id, code.clone());
         let joined = Joined {
             code,
@@ -226,8 +234,31 @@ impl Registry {
             position_ms,
             updated_at_ms: now_ms,
         };
+        room.last_activity_ms = now_ms;
         let recipients = room.members.iter().map(|m| m.id).collect();
         Ok((room.playback, recipients))
+    }
+
+    /// Chiude le stanze senza attività da più di `ttl_ms` millisecondi.
+    /// Restituisce, per ogni stanza chiusa, i membri che ne facevano parte.
+    pub fn expire_idle(&mut self, now_ms: u64, ttl_ms: u64) -> Vec<Vec<MemberId>> {
+        let expired: Vec<String> = self
+            .rooms
+            .iter()
+            .filter(|(_, r)| now_ms.saturating_sub(r.last_activity_ms) > ttl_ms)
+            .map(|(code, _)| code.clone())
+            .collect();
+        let mut closed = Vec::new();
+        for code in expired {
+            if let Some(room) = self.rooms.remove(&code) {
+                let ids: Vec<MemberId> = room.members.iter().map(|m| m.id).collect();
+                for id in &ids {
+                    self.member_room.remove(id);
+                }
+                closed.push(ids);
+            }
+        }
+        closed
     }
 
     pub fn room_of(&self, id: MemberId) -> Option<&str> {
@@ -249,10 +280,13 @@ mod tests {
         let created = reg.create_room("Ana", 0).unwrap();
         let code = created.code.clone();
         for name in ["Bruno", "Carla", "Dario"] {
-            reg.join_room(&code, name).unwrap();
+            reg.join_room(&code, name, 0).unwrap();
         }
         assert_eq!(reg.member_count(&code), Some(MAX_MEMBERS));
-        assert_eq!(reg.join_room(&code, "Elena").unwrap_err(), RoomError::Full);
+        assert_eq!(
+            reg.join_room(&code, "Elena", 0).unwrap_err(),
+            RoomError::Full
+        );
         assert_eq!(reg.member_count(&code), Some(4));
     }
 
@@ -261,14 +295,14 @@ mod tests {
         let mut reg = Registry::new();
         let code = reg.create_room("Ana", 0).unwrap().code;
         let padded = format!("  {}  ", code.to_lowercase());
-        assert!(reg.join_room(&padded, "Bruno").is_ok());
+        assert!(reg.join_room(&padded, "Bruno", 0).is_ok());
     }
 
     #[test]
     fn unknown_room_is_not_found() {
         let mut reg = Registry::new();
         assert_eq!(
-            reg.join_room("NOPE00", "Ana").unwrap_err(),
+            reg.join_room("NOPE00", "Ana", 0).unwrap_err(),
             RoomError::NotFound
         );
     }
@@ -288,7 +322,7 @@ mod tests {
     fn leaving_last_member_closes_room() {
         let mut reg = Registry::new();
         let created = reg.create_room("Ana", 0).unwrap();
-        let (joined, _) = reg.join_room(&created.code, "Bruno").unwrap();
+        let (joined, _) = reg.join_room(&created.code, "Bruno", 0).unwrap();
 
         let left = reg.leave(created.you).unwrap();
         assert_eq!(left.remaining, vec![joined.you]);
@@ -305,10 +339,10 @@ mod tests {
         let created = reg.create_room("Ana", 0).unwrap();
         let mut ids = vec![created.you];
         for name in ["Bruno", "Carla", "Dario"] {
-            ids.push(reg.join_room(&created.code, name).unwrap().0.you);
+            ids.push(reg.join_room(&created.code, name, 0).unwrap().0.you);
         }
         reg.leave(ids[0]).unwrap();
-        assert!(reg.join_room(&created.code, "Elena").is_ok());
+        assert!(reg.join_room(&created.code, "Elena", 0).is_ok());
     }
 
     #[test]
@@ -331,7 +365,7 @@ mod tests {
     fn control_updates_state_and_notifies_everyone() {
         let mut reg = Registry::new();
         let created = reg.create_room("Ana", 0).unwrap();
-        let (bruno, _) = reg.join_room(&created.code, "Bruno").unwrap();
+        let (bruno, _) = reg.join_room(&created.code, "Bruno", 0).unwrap();
 
         let (state, recipients) = reg
             .control(bruno.you, PlaybackAction::Play, 0, 1_000)
@@ -361,5 +395,21 @@ mod tests {
             reg.control(999, PlaybackAction::Play, 0, 0).unwrap_err(),
             RoomError::NotInRoom
         );
+    }
+
+    #[test]
+    fn idle_rooms_expire_and_free_members() {
+        let mut reg = Registry::new();
+        let old = reg.create_room("Ana", 0).unwrap();
+        let fresh = reg.create_room("Bruno", 0).unwrap();
+        // La stanza "fresh" riceve attività dopo 9 ore: non deve scadere.
+        reg.control(fresh.you, PlaybackAction::Play, 0, 9 * 3_600_000)
+            .unwrap();
+
+        let closed = reg.expire_idle(10 * 3_600_000, 6 * 3_600_000);
+        assert_eq!(closed, vec![vec![old.you]]);
+        assert_eq!(reg.member_count(&old.code), None);
+        assert_eq!(reg.room_of(old.you), None);
+        assert_eq!(reg.member_count(&fresh.code), Some(1));
     }
 }
