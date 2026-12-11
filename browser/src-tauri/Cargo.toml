@@ -1,0 +1,16 @@
+[package]
+name = "filmparty-browser"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+filmparty-core = { version = "0.1.0", path = "../../crates/core" }
+futures-util = "0.3.34"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2.13.0", features = ["unstable"] }
+tokio = { version = "1.54.1", features = ["full", "macros"] }
+tokio-tungstenite = "0.30.0"
+
+[build-dependencies]
+tauri-build = "2.8.0"

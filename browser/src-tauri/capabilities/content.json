@@ -1,0 +1,33 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "content",
+  "description": "Pagine dei servizi di streaming: possono solo inviare eventi del lettore.",
+  "windows": ["main"],
+  "webviews": ["content"],
+  "remote": {
+    "urls": [
+      "https://www.youtube.com/*",
+      "https://youtube.com/*",
+      "https://www.netflix.com/*",
+      "https://netflix.com/*",
+      "https://*.primevideo.com/*",
+      "https://www.amazon.com/gp/video/*",
+      "https://www.amazon.com/ap/*",
+      "https://www.amazon.it/gp/video/*",
+      "https://www.amazon.it/ap/*",
+      "https://www.amazon.co.uk/gp/video/*",
+      "https://www.amazon.co.uk/ap/*",
+      "https://www.amazon.de/gp/video/*",
+      "https://www.amazon.de/ap/*",
+      "https://www.amazon.fr/gp/video/*",
+      "https://www.amazon.fr/ap/*",
+      "https://www.disneyplus.com/*",
+      "https://disneyplus.com/*",
+      "https://play.max.com/*",
+      "https://www.crunchyroll.com/*",
+      "https://crunchyroll.com/*",
+      "https://accounts.google.com/*"
+    ]
+  },
+  "permissions": ["allow-page-event"]
+}

@@ -14,7 +14,7 @@ pub enum PlaybackAction {
 }
 
 /// Messaggi inviati dal client al server.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMsg {
     CreateRoom {
@@ -37,7 +37,7 @@ pub enum ClientMsg {
 }
 
 /// Messaggi inviati dal server al client.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMsg {
     RoomCreated {

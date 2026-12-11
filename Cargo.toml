@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/core"]
+members = [".", "browser/src-tauri", "crates/core"]
 resolver = "3"
 
 [package]
