@@ -1,0 +1,161 @@
+//! Test di integrazione: avvia il server vero e parla con client WebSocket.
+
+use std::net::SocketAddr;
+
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use tokio_tungstenite::tungstenite::Message;
+
+async fn start_server() -> SocketAddr {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, filmparty::server::router())
+            .await
+            .unwrap();
+    });
+    addr
+}
+
+type Ws =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+async fn connect(addr: SocketAddr) -> Ws {
+    let url = format!("ws://{addr}/ws");
+    let (ws, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+    ws
+}
+
+async fn send(ws: &mut Ws, value: Value) {
+    ws.send(Message::Text(value.to_string().into()))
+        .await
+        .unwrap();
+}
+
+async fn recv(ws: &mut Ws) -> Value {
+    loop {
+        let frame = ws.next().await.expect("connessione chiusa").unwrap();
+        if let Message::Text(text) = frame {
+            return serde_json::from_str(text.as_str()).unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn four_people_can_join_and_fifth_is_refused() {
+    let addr = start_server().await;
+
+    let mut host = connect(addr).await;
+    send(&mut host, json!({"type": "create_room", "name": "Ana"})).await;
+    let created = recv(&mut host).await;
+    assert_eq!(created["type"], "room_created");
+    let code = created["code"].as_str().unwrap().to_string();
+
+    let mut guests = Vec::new();
+    for name in ["Bruno", "Carla", "Dario"] {
+        let mut ws = connect(addr).await;
+        send(
+            &mut ws,
+            json!({"type": "join_room", "code": code, "name": name}),
+        )
+        .await;
+        let joined = recv(&mut ws).await;
+        assert_eq!(joined["type"], "joined", "{name} doveva entrare");
+        guests.push(ws);
+    }
+
+    let mut fifth = connect(addr).await;
+    send(
+        &mut fifth,
+        json!({"type": "join_room", "code": code, "name": "Elena"}),
+    )
+    .await;
+    let refused = recv(&mut fifth).await;
+    assert_eq!(refused["type"], "error");
+    assert!(refused["message"].as_str().unwrap().contains("piena"));
+}
+
+#[tokio::test]
+async fn control_is_broadcast_to_the_room_only() {
+    let addr = start_server().await;
+
+    let mut host = connect(addr).await;
+    send(&mut host, json!({"type": "create_room", "name": "Ana"})).await;
+    let code = recv(&mut host).await["code"].as_str().unwrap().to_string();
+
+    let mut guest = connect(addr).await;
+    send(
+        &mut guest,
+        json!({"type": "join_room", "code": code, "name": "Bruno"}),
+    )
+    .await;
+    recv(&mut guest).await;
+    // L'host riceve l'avviso dell'ingresso del nuovo membro.
+    assert_eq!(recv(&mut host).await["type"], "member_joined");
+
+    send(
+        &mut guest,
+        json!({"type": "control", "action": "pause", "position_ms": 12_000}),
+    )
+    .await;
+    for ws in [&mut host, &mut guest] {
+        let state = recv(ws).await;
+        assert_eq!(state["type"], "state");
+        assert_eq!(state["playback"]["playing"], false);
+        assert_eq!(state["playback"]["position_ms"], 12_000);
+    }
+
+    // Un'estranea non riceve nulla dalla stanza.
+    let mut outsider = connect(addr).await;
+    send(&mut outsider, json!({"type": "ping", "client_time_ms": 7})).await;
+    assert_eq!(recv(&mut outsider).await["type"], "pong");
+}
+
+#[tokio::test]
+async fn ping_returns_client_timestamp_and_server_time() {
+    let addr = start_server().await;
+    let mut ws = connect(addr).await;
+    send(&mut ws, json!({"type": "ping", "client_time_ms": 1234})).await;
+    let pong = recv(&mut ws).await;
+    assert_eq!(pong["type"], "pong");
+    assert_eq!(pong["client_time_ms"], 1234);
+    assert!(pong["server_time_ms"].as_u64().unwrap() > 0);
+}
+
+#[tokio::test]
+async fn leaving_notifies_remaining_members_and_frees_slot() {
+    let addr = start_server().await;
+
+    let mut host = connect(addr).await;
+    send(&mut host, json!({"type": "create_room", "name": "Ana"})).await;
+    let code = recv(&mut host).await["code"].as_str().unwrap().to_string();
+
+    let mut guest = connect(addr).await;
+    send(
+        &mut guest,
+        json!({"type": "join_room", "code": code, "name": "Bruno"}),
+    )
+    .await;
+    let guest_id = recv(&mut guest).await["you"].as_u64().unwrap();
+    assert_eq!(recv(&mut host).await["type"], "member_joined");
+
+    send(&mut guest, json!({"type": "leave"})).await;
+    let left = recv(&mut host).await;
+    assert_eq!(left["type"], "member_left");
+    assert_eq!(left["id"], guest_id);
+
+    // Il posto liberato può essere occupato da un nuovo ingresso.
+    for name in ["Carla", "Dario", "Elena"] {
+        let mut ws = connect(addr).await;
+        send(
+            &mut ws,
+            json!({"type": "join_room", "code": code, "name": name}),
+        )
+        .await;
+        assert_eq!(
+            recv(&mut ws).await["type"],
+            "joined",
+            "{name} doveva entrare"
+        );
+    }
+}
